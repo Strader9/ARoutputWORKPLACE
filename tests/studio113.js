@@ -113,7 +113,21 @@ try {
   await click("save");
   await click("createCard");
   await p.waitForSelector("#bc");
-  await p.setInputFiles("#sourceFile", "dist/P7-Dog-A4.pdf");
+  // Build the input from the tracked card, without a private print export.
+  const print = await b.newPage();
+  const dog = fs.readFileSync("cards/dog.jpg").toString("base64");
+  await print.setContent(
+    '<img style="width:170mm;max-height:260mm;object-fit:contain" src="data:image/jpeg;base64,' +
+      dog +
+      '">',
+  );
+  const pdf = await print.pdf({ format: "A4" });
+  await print.close();
+  await p.setInputFiles("#sourceFile", {
+    name: "dog-a4.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf,
+  });
   await p.waitForFunction(
     () =>
       !document.querySelector("#pages").hidden &&

@@ -75,6 +75,36 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
     box = new T.Box3(),
     bounds = new T.Box3Helper(box, 0x109b79);
   guide.add(pivot, bounds);
+  const cardGuides = new T.LineSegments(
+    new T.BufferGeometry(),
+    new T.LineBasicMaterial({
+      color: 0x00896e,
+      transparent: true,
+      opacity: 0.8,
+      depthTest: false,
+    }),
+  );
+  cardGuides.visible = false;
+  guide.add(cardGuides);
+  function guides(inset) {
+    cardGuides.visible = inset != null && !!texture && paper.visible;
+    if (cardGuides.visible) {
+      const x = 0.5 - inset / unit(),
+        y = ratio / 2 - inset / unit();
+      const points = [];
+      for (const i of [-1, 0, 1]) {
+        points.push(
+          new V(x * i, -y, 0),
+          new V(x * i, y, 0),
+          new V(-x, y * i, 0),
+          new V(x, y * i, 0),
+        );
+      }
+      cardGuides.geometry.setFromPoints(points);
+      cardGuides.geometry.computeBoundingSphere();
+    }
+    invalidate();
+  }
   const overlay = item.syncHTML ? document.createElement("canvas") : null;
   if (overlay) {
     overlay.className = "handles";
@@ -117,6 +147,7 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
         "selected",
         selected && item.object.visible,
       );
+    edit.selection?.(selected && enabled());
     invalidate();
   }
   function update() {
@@ -282,13 +313,24 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
     );
   }
   function step(e) {
-    gizmo.translationSnap = snap(e) ? 5 / unit() : null;
-    gizmo.rotationSnap = snap(e) ? Math.PI / 12 : null;
+    gizmo.translationSnap = snap(e) ? +$("linearStep").value / unit() : null;
+    gizmo.rotationSnap = snap(e)
+      ? T.MathUtils.degToRad(+$("angleStep").value)
+      : null;
     gizmo.scaleSnap = null;
   }
   input.addEventListener("pointerdown", step, true);
   input.addEventListener("pointermove", step, true);
   gizmo.addEventListener("change", invalidate);
+  gizmo.addEventListener("axis-changed", ({ value }) => {
+    if (
+      value === "XYZ" &&
+      mode === "translate" &&
+      texture &&
+      Math.abs(cam.getWorldDirection(new V()).z) > 0.22
+    )
+      gizmo.axis = "XY";
+  });
   gizmo.addEventListener("mouseDown", () => {
     initialWidth = d.node.width;
     edit.begin();
@@ -302,7 +344,7 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
       const scale = pivot.scale
         .toArray()
         .reduce((a, v) => (Math.abs(a - 1) > Math.abs(v - 1) ? a : v), 1);
-      const inc = gizmo.translationSnap ? 5 : 0.01;
+      const inc = gizmo.translationSnap ? +$("linearStep").value : 0.01;
       d.node.width = clamp(
         rounded(Math.round((initialWidth * scale) / inc) * inc),
         1,
@@ -317,15 +359,19 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
       sync();
     }
   });
-  function hit(e) {
+  function cast(x, y) {
     const r = input.getBoundingClientRect();
     ray.setFromCamera(
       {
-        x: (2 * (e.clientX - r.left)) / r.width - 1,
-        y: 1 - (2 * (e.clientY - r.top)) / r.height,
+        x: (2 * (x - r.left)) / r.width - 1,
+        y: 1 - (2 * (y - r.top)) / r.height,
       },
       cam,
     );
+    return ray.ray;
+  }
+  function hit(e) {
+    cast(e.clientX, e.clientY);
     return (
       model &&
       item.object.visible &&
@@ -342,27 +388,45 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
     fit();
   }
   const touches = new Map();
+  // Run before TransformControls handles the press. Pan and pinch belong to
+  // the camera even when the first finger landed on an axis.
+  input.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (htmlActive) return;
+      touches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (touches.size > 1) {
+        cancelDrag();
+        active = null;
+      }
+      if (e.altKey || e.button !== 0 || touches.size > 1) gizmo.enabled = false;
+    },
+    true,
+  );
   input.addEventListener("pointerdown", (e) => {
+    gizmo.enabled = !!gizmo.object;
     if (gizmo.dragging || htmlActive) return;
     input.setPointerCapture(e.pointerId);
-    touches.set(e.pointerId, [e.clientX, e.clientY]);
-    if (touches.size > 1) {
-      if (active?.move) edit.end();
-      active = null;
-      return;
-    }
+    if (touches.size > 1) return;
     const h = !preview && hit(e);
     if (picking) {
       picking(h ? item.partIds.get(h.object) : null);
       return;
     }
     const pan = e.button === 1 || e.altKey;
-    if (e.button === 0 && !pan) {
-      selected = !!h;
+    if (e.button === 0 && !pan && h) {
+      selected = true;
       showSelection = selected;
       sync();
     }
     const move = h && enabled() && e.button === 0 && !pan && mode !== "select";
+    // Project a drag onto a plane parallel to the card, through the picked point.
+    // In side views use the screen plane instead of an unstable grazing ray.
+    const cardPlane =
+      move &&
+      texture &&
+      mode === "translate" &&
+      Math.abs(ray.ray.direction.z) > 0.22;
     active = {
       mode,
       rx: d.node.rx,
@@ -371,6 +435,14 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
       x: e.clientX,
       y: e.clientY,
       move,
+      plane: move
+        ? new T.Plane().setFromNormalAndCoplanarPoint(
+            cardPlane ? new V(0, 0, 1) : cam.getWorldDirection(new V()),
+            h.point,
+          )
+        : null,
+      cardPlane,
+      deselect: !preview && !h && e.button === 0 && !pan,
       pan,
       p: item.object.position.clone(),
       start: item.object.position.clone(),
@@ -387,14 +459,20 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
       const [x, y] = [...touches.entries()].find(
         ([id]) => id !== e.pointerId,
       )[1];
-      magnify(
+      zoomAt(
         Math.hypot(x - e.clientX, y - e.clientY) /
           Math.max(1, Math.hypot(x - old[0], y - old[1])),
+        (x + old[0]) / 2,
+        (y + old[1]) / 2,
+        (x + e.clientX) / 2,
+        (y + e.clientY) / 2,
       );
       return;
     }
     if (!active) return;
     const a = active,
+      prevX = a.x,
+      prevY = a.y,
       dx = e.clientX - a.x,
       dy = e.clientY - a.y;
     if (!a.moved && Math.hypot(dx, dy) < 3) return;
@@ -417,7 +495,7 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
         for (const k of ["rx", "ry"])
           d.node[k] = quantize(
             T.MathUtils.euclideanModulo(a[k] + 180, 360) - 180,
-            15,
+            +$("angleStep").value,
           );
       } else if (a.mode === "scale") {
         a.width = clamp(
@@ -425,14 +503,29 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
           1,
           5000,
         );
-        d.node.width = clamp(quantize(a.width, 5), 1, 5000);
+        d.node.width = clamp(
+          quantize(a.width, +$("linearStep").value),
+          1,
+          5000,
+        );
       } else {
-        a.p.add(v);
+        const start = cast(prevX, prevY).intersectPlane(a.plane, new V());
+        const pointer = cast(a.x, a.y);
+        const end = pointer.intersectPlane(a.plane, new V());
+        if (
+          !start ||
+          !end ||
+          (a.cardPlane && Math.abs(pointer.direction.z) < 0.12)
+        )
+          return;
+        a.p.addScaledVector(end.sub(start), factor);
+        if (a.cardPlane) a.p.z = a.start.z;
         const p = a.p.clone();
         if (snap(e)) {
+          const inc = +$("linearStep").value;
           for (const k of ["x", "y", "z"]) {
             if (Math.abs(p[k] - a.start[k]) > 1e-8)
-              p[k] = (Math.round((p[k] * unit()) / 5) * 5) / unit();
+              p[k] = (Math.round((p[k] * unit()) / inc) * inc) / unit();
           }
         }
         position(p);
@@ -445,12 +538,23 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
     }
     invalidate();
   });
+  function cancelDrag() {
+    if (!active?.move && !gizmo.dragging) return false;
+    active = null;
+    edit.cancel();
+    if (gizmo.dragging) gizmo.pointerUp({ button: 0 });
+    update();
+    return true;
+  }
   function finish(e) {
     touches.delete(e.pointerId);
+    if (e.type !== "pointerup" && cancelDrag()) return;
+    if (active?.deselect && !active.moved) {
+      selected = false;
+      sync();
+    }
     if (active?.move) edit.end();
     active = null;
-    if (e.type === "pointercancel" && gizmo.dragging)
-      gizmo.pointerUp({ button: 0 });
   }
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
     input.addEventListener(name, finish);
@@ -465,9 +569,22 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
     zoom = clamp(zoom * v, 0.001, 2000);
     fit();
   }
+  // Keep the point on the camera's focus plane under the cursor or pinch midpoint.
+  function zoomAt(factor, x, y, nextX = x, nextY = y) {
+    const r = input.getBoundingClientRect();
+    function offset(px, py) {
+      return new V(px - r.left - r.width / 2, r.top + r.height / 2 - py, 0)
+        .multiplyScalar((2 * span) / r.height)
+        .applyQuaternion(cam.quaternion);
+    }
+    const before = offset(x, y);
+    magnify(factor);
+    aim.add(before).sub(offset(nextX, nextY));
+  }
   input.onwheel = (e) => {
     e.preventDefault();
-    magnify(e.deltaY < 0 ? 1.12 : 1 / 1.12);
+    if (active || gizmo.dragging) return;
+    zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
   };
   function focus() {
     if (!model) return;
@@ -494,30 +611,51 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
     edit.onInteraction?.(v);
     sync();
   }
-  function adjust(op) {
+  function adjust(op, x = 0, y = 0, inset = 0) {
     interact(false);
     if (!model || locked()) return;
     const n = d.node;
+    const before = [n.x, n.y, n.z, n.width, n.rx, n.ry, n.rz];
     if (op === "resetModel")
       Object.assign(n, { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 });
-    if (op === "center" || op === "fitModel") {
+    if (op === "center") {
       n.x = n.y = 0;
     }
-    if (op === "fitModel") {
-      const size = new T.Box3().setFromObject(item.object).getSize(new V());
-      n.width = clamp(
-        rounded((n.width * 0.9) / Math.max(size.x, size.y / ratio, 0.001)),
-        1,
-        5000,
-      );
-    }
-    if (op === "ground" || op === "fitModel") {
+    if (["align", "ground", "fitModel"].includes(op)) {
+      if (!item.syncHTML) item.stop();
       item.update();
-      const bb = new T.Box3().setFromObject(item.object);
-      if (!bb.isEmpty())
-        n.z = rounded(clamp(n.z - bb.min.z * unit(), -3000, 3000));
+      const bb = new T.Box3().setFromObject(item.object, true);
+      if (bb.isEmpty()) return;
+      const size = bb.getSize(new V()).multiplyScalar(unit());
+      const center = bb
+        .getCenter(new V())
+        .sub(item.object.position)
+        .multiplyScalar(unit());
+      const w = unit() - 2 * inset,
+        h = ratio * unit() - 2 * inset;
+      if (op === "fitModel") {
+        const next = clamp(
+          rounded((n.width * 0.9) / Math.max(size.x / w, size.y / h, 0.001)),
+          1,
+          5000,
+        );
+        const factor = next / n.width;
+        n.width = next;
+        center.multiplyScalar(factor);
+        size.multiplyScalar(factor);
+      }
+      if (op !== "ground") {
+        n.x = clamp(rounded((x * (w - size.x)) / 2 - center.x), -3000, 3000);
+        n.y = clamp(rounded((y * (h - size.y)) / 2 - center.y), -3000, 3000);
+      }
+      if (op !== "align")
+        n.z = clamp(rounded(size.z / 2 - center.z), -3000, 3000);
     }
-    edit.change();
+    if (
+      [n.x, n.y, n.z, n.width, n.rx, n.ry, n.rz].some((v, i) => v !== before[i])
+    )
+      edit.change();
+    else invalidate();
   }
   fit();
   update();
@@ -527,6 +665,8 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
     ...item,
     focus,
     adjust,
+    cancelDrag,
+    guides,
     magnify,
     update,
     interact: () => interact(!htmlActive),
@@ -569,6 +709,8 @@ export async function viewer(el, d, ratio, url, edit, valid, signal) {
       item.stop();
       item.disposeHTML?.();
       gizmo.dispose();
+      cardGuides.geometry.dispose();
+      cardGuides.material.dispose();
       bounds.dispose();
       paper.geometry.dispose();
       paper.material.dispose();

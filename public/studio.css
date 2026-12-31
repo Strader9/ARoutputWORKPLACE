@@ -1956,3 +1956,296 @@ output {
     margin-bottom: 8px;
   }
 }
+
+/* Transform controls remain available in focus mode and on small screens. */
+#viewport {
+  container-type: inline-size;
+}
+#editDock {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #fff;
+  border: 1px solid #d7e4df;
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: 0 3px 16px #213d331c;
+  max-width: calc(100% - 16px);
+  width: max-content;
+}
+#dockFields {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+#dockFields label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  padding: 0 5px;
+  margin: 0;
+  border-radius: 7px;
+  background: #f1f5f4;
+}
+#dockFields label:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--green);
+  background: white;
+}
+#dockFields input {
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  width: 57px;
+  text-align: center;
+  font-size: 13px;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+#dockFields input::-webkit-inner-spin-button,
+#dockFields input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+#dockFields input:invalid {
+  color: #b63b25;
+}
+#dockFields small {
+  padding-inline: 2px;
+  min-width: fit-content;
+}
+[data-axis="x"] b {
+  color: #b43734;
+}
+[data-axis="y"] b {
+  color: #08745f;
+}
+[data-axis="z"] b {
+  color: #2457bf;
+}
+#alignToggle {
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  padding: 7px;
+  white-space: nowrap;
+  color: #08624f;
+  background: #e2f6ef;
+}
+#alignToggle:hover,
+#alignToggle[aria-expanded="true"] {
+  background: var(--green);
+  color: #fff;
+}
+#alignSheet {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+  padding: 12px 14px 15px;
+  box-shadow: 0 7px 36px #183c3030;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  width: min(295px, 92cqw);
+  max-height: calc(100dvh - 248px);
+  overflow: auto;
+}
+#alignClose {
+  padding: 0 6px;
+  font-size: 20px;
+  background: none;
+  border: 0;
+}
+.alignOptions {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 12px;
+  margin: 10px 0;
+}
+.alignOptions label {
+  margin: 0;
+  font-size: 12px;
+}
+.alignOptions input {
+  margin-top: 3px;
+}
+.alignOptions [aria-invalid="true"] {
+  border-color: #b33929;
+}
+.alignOptions button {
+  width: 100%;
+  padding: 6px 2px;
+  font-size: 13px;
+  margin-top: 5px;
+}
+#alignGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 4px;
+}
+#alignGrid button {
+  display: flex;
+  align-items: center;
+  padding: 7px;
+  margin: 0;
+  border-radius: 6px;
+  color: #126753;
+  background: #edf7f3;
+}
+#alignGrid button:before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+#alignGrid button:hover,
+#alignGrid button:focus-visible {
+  background: var(--green);
+  color: white;
+}
+#settings {
+  max-height: calc(100% - 54px);
+  overflow: auto;
+  width: 215px;
+}
+#settings select {
+  padding: 5px;
+  margin-top: 4px;
+}
+#settings label {
+  margin: 8px 0;
+}
+#settings label:first-child {
+  margin-top: 0;
+}
+#settings label:last-child {
+  margin-bottom: 0;
+}
+@container (max-width:670px) {
+  #editDock {
+    bottom: 56px;
+  }
+}
+@container (max-width:380px) {
+  #editDock {
+    gap: 4px;
+  }
+  #dockFields label {
+    padding: 0 3px;
+    gap: 1px;
+  }
+  #dockFields input {
+    width: 51px;
+    font-size: 12px;
+  }
+  #alignToggle svg {
+    display: none;
+  }
+}
+@media (max-height: 560px) {
+  #alignSheet {
+    max-height: calc(100dvh - 215px);
+  }
+}
+
+@container (min-width:740px) {
+  #alignSheet {
+    left: calc(50% + 50cqw - 12px);
+    transform: translateX(-100%);
+    width: clamp(218px, 28cqw, 270px);
+  }
+  #alignGrid button {
+    padding: 5px;
+  }
+  .alignOptions {
+    gap: 9px;
+  }
+}
+
+#toolstrip :is(#leftToggle, #rightToggle) span {
+  display: none;
+}
+#scenePanel h3:has(#openAlign) {
+  gap: 8px;
+  align-items: center;
+}
+#openAlign {
+  margin-left: auto;
+  width: auto;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--green);
+  background: #eaf8f1;
+  border-color: #cae7d9;
+}
+#openAlign:hover:enabled {
+  background: #d0f3e4;
+}
+@media (max-width: 650px) {
+  #toolstrip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 32px);
+    gap: 3px;
+    padding: 4px 6px;
+  }
+  #toolstrip :is(i, .grow) {
+    display: none;
+  }
+  #toolstrip button {
+    font-size: 12px;
+    padding: 6px 1px;
+  }
+  #toolstrip :is(#leftToggle, #rightToggle) {
+    position: static;
+    color: #0a735e;
+    font-size: 0;
+    background: #f0f6f4;
+    padding: 5px 0;
+    height: 100%;
+  }
+  #toolstrip :is(#leftToggle, #rightToggle) span {
+    display: inline;
+    font-size: 12px;
+  }
+  #toolstrip #leftToggle,
+  #toolstrip [data-mode],
+  #toolstrip #rightToggle {
+    grid-row: 1;
+  }
+  #toolstrip #rightToggle {
+    grid-column: 6;
+  }
+  #toolstrip #undo,
+  #toolstrip #redo {
+    font-size: 18px;
+  }
+  #settings {
+    top: 72px;
+    max-height: calc(100% - 82px);
+  }
+  #full[aria-pressed="true"] {
+    letter-spacing: -1px;
+  }
+}
+@media (max-width: 360px) {
+  #toolstrip #settingsBtn {
+    letter-spacing: -1px;
+  }
+  #alignSheet {
+    max-height: calc(100dvh - 345px);
+  }
+}

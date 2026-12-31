@@ -68,7 +68,9 @@
   </header>
   <div class="workspace">
     <div id="toolstrip">
-      <button id="leftToggle" title="素材面板">◧</button>
+      <button id="leftToggle" title="素材面板" aria-label="素材面板">
+        ◧<span>素材</span>
+      </button>
       <button id="undo" title="撤销 Ctrl Z">↶</button
       ><button id="redo" title="重做 Ctrl Y">↷</button> <i></i
       ><button data-mode="select" class="selected">选择 <kbd>Q</kbd></button
@@ -84,9 +86,26 @@
       ><button id="focusModel">聚焦 <kbd>F</kbd></button>
       <button id="settingsBtn">视图设置</button><button id="full">专注</button
       ><span class="grow"></span
-      ><button id="rightToggle" title="属性面板">◨</button>
+      ><button id="rightToggle" title="属性面板" aria-label="属性面板">
+        ◨<span>属性</span>
+      </button>
     </div>
     <div id="settings" hidden>
+      <label
+        >移动与缩放吸附<select id="linearStep">
+          <option value="1">1 mm</option>
+          <option value="5" selected>5 mm</option>
+          <option value="10">10 mm</option>
+        </select></label
+      >
+      <label
+        >旋转吸附<select id="angleStep">
+          <option value="1">1°</option>
+          <option value="5">5°</option>
+          <option value="15" selected>15°</option>
+          <option value="45">45°</option>
+        </select></label
+      >
       <label><input type="checkbox" id="grid" checked /> 网格</label>
       <label><input type="checkbox" id="outline" /> 选中框</label>
       <label><input type="checkbox" id="safe" /> 手机 9:16 安全框</label>
@@ -189,6 +208,51 @@
           </div>
           <div id="phoneFrame" hidden></div>
           <span id="viewLabel">正视 · 正交</span>
+          <div id="editDock" role="group" aria-label="画布精确调整" hidden>
+            <div id="dockFields"></div>
+            <button
+              id="alignToggle"
+              aria-expanded="false"
+              aria-controls="alignSheet"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 20 20"
+                stroke="currentColor"
+                fill="none"
+                stroke-width="1.6"
+                aria-hidden="true"
+              >
+                <path d="M10 1v18M1 10h18" />
+                <rect x="4" y="4" width="12" height="12" rx="2" /></svg
+              >对齐
+            </button>
+            <section id="alignSheet" hidden>
+              <div class="row">
+                <b>对齐到识别图</b><span class="grow"></span
+                ><button id="alignClose" aria-label="关闭对齐面板">×</button>
+              </div>
+              <div class="alignOptions">
+                <div id="alignGrid" role="group" aria-label="九点对齐"></div>
+                <div>
+                  <label
+                    >边距 · mm<input
+                      id="inset"
+                      type="number"
+                      min="0"
+                      step="any"
+                      value="0"
+                  /></label>
+                  <button data-adjust="fitModel">适应图卡</button>
+                  <button data-adjust="ground">贴合纸面</button>
+                </div>
+              </div>
+              <small id="alignHint" role="status"
+                >按模型外沿对齐，保持离纸高度。</small
+              >
+            </section>
+          </div>
         </div>
         <footer>
           <button id="nextAsset" class="accent" hidden></button>
@@ -240,7 +304,10 @@
             <summary>整页留白边界</summary>
             <div class="pair" id="margins"></div>
           </details>
-          <h3>模型变换 <small>mm / °</small></h3>
+          <h3>
+            模型变换 <small>mm / °</small
+            ><button id="openAlign">九点对齐</button>
+          </h3>
           <div class="quick">
             <button id="center">居中</button
             ><button id="ground">贴合纸面</button
@@ -284,7 +351,7 @@
       <small id="status" role="status"></small
       ><button id="rescue" hidden>另存为副本</button><span id="jobStatus"></span
       ><span class="grow"></span><small id="selection"></small
-      ><button id="keys">快捷键</button><small class="version">P11.9</small>
+      ><button id="keys">快捷键</button><small class="version">P12.0</small>
     </div>
   </div>
   <section id="jobPanel" hidden>
@@ -296,6 +363,7 @@
   </section>
   <div id="context" hidden>
     <button data-do="focusModel">聚焦</button
+    ><button data-do="openAlign">九点对齐</button
     ><button data-do="center">居中</button
     ><button data-do="ground">贴合纸面</button
     ><button data-do="fitModel">适应图卡</button

@@ -1,6 +1,7 @@
 import { jobs } from "./studio.tasks.js";
 import { cardEditor } from "./studio.card.js";
 import { showWorks, publicationSummary } from "./studio.works.js";
+import { precision } from "./studio.precision.js";
 let transport,
   drawId = 0,
   pendingPlay = false;
@@ -132,7 +133,7 @@ function ask(title, action, message, field, extra) {
 }
 function task(fn) {
   return async (e) => {
-    if (busy) return;
+    if (busy || gesture) return;
     busy = true;
     const timerId = setTimeout(() => {
       if (!$("decision") && !$("status").textContent.includes("编译"))
@@ -158,9 +159,9 @@ function task(fn) {
     }
   };
 }
-function change() {
+function change(group) {
   stage?.exitInteraction();
-  recordEdit();
+  recordEdit(group);
   dirty = true;
   snap = null;
   status();
@@ -253,7 +254,40 @@ function coords() {
   $("sizeSlider").value = d.node.width;
   for (const k of ["x", "y", "z", "rx", "ry", "rz", "width"])
     $(k).value = +d.node[k].toFixed(2);
+  precisionBar.sync();
 }
+const precisionBar = precision({
+  read: (key) => d.node[key],
+  write(key, value, group) {
+    if (!stage || dragging || busy || $(key).disabled || value === d.node[key])
+      return;
+    d.node[key] = value;
+    coords();
+    change(group);
+  },
+  adjust: (...args) => stage?.adjust(...args),
+  guides: (inset) => stage?.guides(inset),
+});
+let gesture = null;
+const transformKeys = ["x", "y", "z", "rx", "ry", "rz", "width"];
+function startGesture() {
+  if (gesture) return;
+  finishEdit();
+  gesture = Object.fromEntries(transformKeys.map((k) => [k, d.node[k]]));
+  dragging = true;
+}
+function finishGesture(cancel = false) {
+  if (!gesture) return;
+  const initial = gesture;
+  gesture = null;
+  dragging = false;
+  finishEdit();
+  if (cancel) {
+    Object.assign(d.node, initial);
+    coords();
+  } else if (transformKeys.some((k) => initial[k] !== d.node[k])) change();
+}
+window.addEventListener("blur", () => stage?.cancelDrag());
 function policy() {
   $("fallback").textContent = {
     paper: "丢图时隐藏，重新识别后恢复。",
@@ -266,6 +300,7 @@ function policy() {
   renderTracks();
 }
 function draw() {
+  precisionBar.show("select", false);
   transport?.abort();
   transport = new AbortController();
   const signal = transport.signal;
@@ -372,12 +407,21 @@ function draw() {
       {
         change: () => {
           coords();
-          change();
+          if (gesture) stage?.update();
+          else change();
         },
-        begin: () => (dragging = true),
-        end: () => {
-          dragging = false;
-          finishEdit();
+        begin: startGesture,
+        end: () => finishGesture(),
+        cancel: () => finishGesture(true),
+        selection: (selected) => {
+          const image = current.image;
+          precisionBar.show(
+            mode,
+            selected,
+            image
+              ? 500 * d.target.width * Math.min(1, image.height / image.width)
+              : 0,
+          );
         },
         menu: contextMenu,
         onInteraction: lessonState,
@@ -390,6 +434,7 @@ function draw() {
       return;
     }
     stage = next;
+    refreshControls();
     $("htmlInteract").disabled = !stage.syncHTML;
     stage.tool(mode, false);
     renderEffects();
@@ -877,7 +922,7 @@ $("release").onclick = task(async () => {
   $("body").append(b);
 });
 window.onbeforeunload = (e) => {
-  if (dirty || queue.pending()) {
+  if (dirty || gesture || queue.pending()) {
     e.preventDefault();
     e.returnValue = "";
   }
@@ -1672,6 +1717,7 @@ function refreshControls() {
   for (const id of ["cardSelect", "hideCard", "toggleCard"])
     $(id).disabled = !current.image;
   $("fitModel").disabled = disabled || !current.image;
+  $("openAlign").disabled = disabled || !current.image || !stage;
 }
 function resetEdits() {
   past.length = future.length = 0;
@@ -1713,11 +1759,11 @@ function schedule() {
     }
   }, 2500);
 }
-function recordEdit() {
+function recordEdit(group) {
   const next = capture();
   if (prior === next) return;
   const a = document.activeElement,
-    key = dragging ? "drag" : a?.matches("input") ? a.id || a : "";
+    key = group || (dragging ? "drag" : a?.matches("input") ? a.id || a : "");
   const t = performance.now();
   if (!key || key !== editKey || (!dragging && t - priorTime > 750)) {
     if (prior) past.push(prior);
@@ -2009,10 +2055,19 @@ $("toolstrip").addEventListener(
   },
   true,
 );
+function snapLabel() {
+  return (
+    "移动与缩放 " +
+    $("linearStep").value +
+    " mm，旋转 " +
+    $("angleStep").value +
+    "°"
+  );
+}
 $("snapTool").onclick = () =>
   notice(
     toggle("snapTool")
-      ? "已开启吸附 · 移动和缩放 5 mm，旋转 15°"
+      ? "已开启吸附 · " + snapLabel()
       : "已关闭吸附 · 按住 Ctrl 可临时吸附",
   );
 
@@ -2030,9 +2085,9 @@ for (const b of document.querySelectorAll("[data-mode]"))
     else
       $("gestureHint").textContent = {
         select: "点击选中 · W 移动 · 滚轮缩放",
-        translate: "拖模型移动 · 拖箭头沿轴移动",
-        rotate: "拖模型旋转 · 拖圆环沿轴旋转",
-        scale: "向右或向上拖模型放大 · 反向缩小",
+        translate: "拖模型移动 · 方向键微调 · PgUp / PgDn 调高度",
+        rotate: "拖动圆环旋转 · 方向键调 X / Y · PgUp / PgDn 调 Z",
+        scale: "向右或向上拖动放大 · 方向键微调宽度",
       }[mode];
     stage?.tool(mode);
     refreshControls();
@@ -2071,8 +2126,15 @@ $("width").addEventListener("input", () => {
 });
 for (const b of document.querySelectorAll(".quick button"))
   b.onclick = () => stage?.adjust(b.id);
+$("openAlign").onclick = () => {
+  if (narrow.matches) packPanels();
+  if ($("hideModel").classList.contains("off")) $("toggleModel").click();
+  document.querySelector('[data-mode="translate"]').click();
+  if ($("alignSheet").hidden) $("alignToggle").click();
+};
 $("settingsBtn").onclick = () => ($("settings").hidden = !$("settings").hidden);
 $("settings").oninput = () => {
+  $("snapTool").title = snapLabel();
   $("viewport").classList.toggle("plain", !$("grid").checked);
   $("phoneFrame").hidden = !$("safe").checked;
   stage?.fit();
@@ -2098,7 +2160,7 @@ $("keys").onclick = () =>
   dialog(
     "画布快捷键",
     null,
-    "Ctrl + K 打开作品库，Ctrl + S 保存。Q 选择 · W 移动 · E 旋转 · R 等比缩放 · F 聚焦。选好工具后可拖动模型或控制柄，按 Q 只选择。拖动空白或按住右键旋转观察，中键或 Alt 拖动平移视角，Shift 拖动模型微调，Ctrl 临时吸附。Ctrl + Z 撤销，Ctrl + Y 重做。",
+    "Q 选择 · W 移动 · E 旋转 · R 等比缩放 · F 聚焦。移动时直接拖模型可保持离纸高度，接近侧视时沿屏幕移动。拖控制柄可沿轴变换，Esc 取消本次拖动。方向键调 X / Y，PgUp、PgDn 调 Z，缩放时调宽度。按住 Shift 精调到 0.1，Ctrl 临时吸附。滚轮在指针处缩放，拖空白旋转视角，中键或 Alt 拖动平移。Ctrl + Z 撤销，Ctrl + Y 重做，Ctrl + K 打开作品库，Ctrl + S 保存。",
   );
 const workspace = document.querySelector(".workspace");
 const narrow = matchMedia("(max-width:850px)");
@@ -2138,9 +2200,18 @@ $("full").onclick = () => {
   document.querySelector("header").hidden = focused;
 };
 document.addEventListener("keydown", (e) => {
-  if (busy || document.querySelector("dialog[open]")) return;
+  if (busy || e.isComposing || document.querySelector("dialog[open]")) return;
   const key = e.key.toLowerCase(),
     ctrl = e.ctrlKey || e.metaKey;
+  if (gesture) {
+    if (key === "escape") stage?.cancelDrag();
+    e.preventDefault();
+    return;
+  }
+  if (key === "escape" && precisionBar.keydown(e)) {
+    e.preventDefault();
+    return;
+  }
   if (ctrl && key === "k") {
     e.preventDefault();
     $("worksOpen").click();
@@ -2148,10 +2219,15 @@ document.addEventListener("keydown", (e) => {
   }
   if (ctrl && key === "s") {
     e.preventDefault();
+    if ($("dockFields").contains(e.target)) e.target.blur();
     $("save").click();
     return;
   }
   if (e.target.matches("input,select,textarea")) return;
+  if (precisionBar.keydown(e)) {
+    e.preventDefault();
+    return;
+  }
   if (ctrl) {
     if (["y", "z"].includes(key)) {
       e.preventDefault();
