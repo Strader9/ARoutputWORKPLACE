@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>登录 · 纸境 AR</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100dvh;font:15px system-ui,"Microsoft YaHei";color:#12372d;background:radial-gradient(ellipse at 75% 10%,#caf4e4,transparent 55%),#f3f7f5}
+main{padding:40px 34px;width:min(400px,91vw);background:white;border-radius:24px;box-shadow:0 20px 80px #13493912}
+strong{display:flex;align-items:center;gap:10px;font-size:19px;color:#065849}
+h1{font-size:25px;margin:30px 0 22px}label{display:block;margin:16px 0;font-size:14px}
+input,button{display:block;width:100%;border:1px solid #d5e5df;border-radius:11px;padding:13px;font:inherit;font-size:16px;margin-top:7px}
+input:focus{outline:2px solid #36a491}button{background:#086c59;color:white;border:0;cursor:pointer;margin-top:24px;font-weight:600}
+p{color:#a23b24;font-size:14px}p:empty{display:none}small{display:block;text-align:center;margin-top:18px;color:#648078}
+</style></head><body><main>
+<strong><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#0b7866" stroke-width="2"><path d="M2 11V3h8m12 0h8v8m0 10v8h-8m-12 0H2v-8"/><path fill="#b5f2d4" d="M7 11l9-5 9 5v10l-9 5-9-5z"/><path d="M7 11l9 5 9-5m-9 5v10"/></svg>纸境 AR</strong>
+<h1>登录创作台</h1><form method="post">
+<label>账号<input name="username" autocomplete="username" value="admin" required></label>
+<label>密码<input type="password" name="password" autocomplete="current-password" placeholder="请输入密码" required autofocus></label>
+<p role="alert">{{message}}</p><button>登录</button></form><small>仅供创作者使用 · 读者扫码无需登录</small></main></body></html>

@@ -1,0 +1,17 @@
+services:
+  paper-ar:
+    image: node:24-bookworm-slim
+    restart: unless-stopped
+    network_mode: host
+    working_dir: /app
+    user: "1000:1000"
+    read_only: true
+    environment:
+      NODE_ENV: production
+      PUBLIC_ORIGIN: https://ar.example.com/ar7
+      PORT: "8870"
+      DATA_DIR: /data
+    volumes:
+      - ./runtime:/app:ro
+      - ./data:/data
+    command: ["node","start.js"]

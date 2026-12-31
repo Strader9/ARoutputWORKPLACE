@@ -1,0 +1,6 @@
+*.sh text eol=lf
+*.wasm binary
+*.glb binary
+*.mind binary
+*.jpg binary
+*.png binary

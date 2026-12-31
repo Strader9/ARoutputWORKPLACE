@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>纸境 · AR 创作台</title
+  ><link rel="icon" href="data:," /><link
+    rel="stylesheet"
+    href="./studio.css"
+  />
+  <!--initial--><link rel="modulepreload" href="./editor.js" />
+  <link rel="modulepreload" href="./view.js" />
+  <link rel="modulepreload" href="./lib/three.js" />
+  <link rel="modulepreload" href="./lib/GLTFLoader.js" />
+  <link rel="modulepreload" href="./batch.js" />
+  <link rel="modulepreload" href="./gestures.js" />
+  <link rel="modulepreload" href="./lib/BufferGeometryUtils.js" />
+  <header>
+    <strong
+      ><svg
+        viewBox="0 0 32 32"
+        width="33"
+        height="33"
+        fill="none"
+        stroke="#0b7866"
+        stroke-width="2"
+      >
+        <path d="M2 11V3h8m12 0h8v8m0 10v8h-8m-12 0H2v-8" />
+        <path fill="#b5f2d4" d="M7 11l9-5 9 5v10l-9 5-9-5z" />
+        <path d="M7 11l9 5 9-5m-9 5v10" /></svg
+      >纸境 AR</strong
+    ><button
+      id="worksOpen"
+      title="打开作品库 (Ctrl + K)"
+      aria-haspopup="dialog"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.65"
+        aria-hidden="true"
+      >
+        <rect x="2" y="2" width="6" height="6" rx="1.2" />
+        <rect x="12" y="2" width="6" height="6" rx="1.2" />
+        <rect x="2" y="12" width="6" height="6" rx="1.2" />
+        <rect x="12" y="12" width="6" height="6" rx="1.2" /></svg
+      >作品库</button
+    ><select id="scenes" aria-label="作品" title="快速切换作品"></select
+    ><button id="new">＋ 空白作品</button><button id="library">素材库</button
+    ><button id="groups">作品分组</button
+    ><button id="universal">系统总码</button>
+    <button
+      id="moreStudio"
+      aria-expanded="false"
+      aria-controls="library groups universal signout"
+    >
+      更多</button
+    ><span class="grow"></span
+    ><button id="jobsOpen">任务 <span id="jobCount">0</span></button
+    ><button id="save">保存草稿</button><button id="preview">预览草稿</button
+    ><button class="accent" id="release">发布 ↗</button>
+    <form hidden id="signout" method="post" action="./logout">
+      <button>退出</button>
+    </form>
+  </header>
+  <div class="workspace">
+    <div id="toolstrip">
+      <button id="leftToggle" title="素材面板">◧</button>
+      <button id="undo" title="撤销 Ctrl Z">↶</button
+      ><button id="redo" title="重做 Ctrl Y">↷</button> <i></i
+      ><button data-mode="select" class="selected">选择 <kbd>Q</kbd></button
+      ><button data-mode="translate">移动 <kbd>W</kbd></button
+      ><button data-mode="rotate">旋转 <kbd>E</kbd></button
+      ><button data-mode="scale">缩放 <kbd>R</kbd></button> <i></i
+      ><button
+        id="snapTool"
+        aria-pressed="false"
+        title="移动 5 mm、旋转 15°、缩放 5 mm"
+      >
+        吸附</button
+      ><button id="focusModel">聚焦 <kbd>F</kbd></button>
+      <button id="settingsBtn">视图设置</button><button id="full">专注</button
+      ><span class="grow"></span
+      ><button id="rightToggle" title="属性面板">◨</button>
+    </div>
+    <div id="settings" hidden>
+      <label><input type="checkbox" id="grid" checked /> 网格</label>
+      <label><input type="checkbox" id="outline" /> 选中框</label>
+      <label><input type="checkbox" id="safe" /> 手机 9:16 安全框</label>
+      <label><input type="checkbox" id="perspective" /> 透视投影</label>
+      <label
+        >图卡透明度<input type="range" min="0" max="100" value="100" id="alpha"
+      /></label>
+      <label
+        >模型透明度<input
+          type="range"
+          min="5"
+          max="100"
+          value="100"
+          id="opacity"
+      /></label>
+    </div>
+    <main>
+      <aside>
+        <h3>场景对象</h3>
+        <div class="layer">
+          <button id="cardSelect">▧　识别图</button
+          ><button id="hideCard" title="只影响编辑画布">隐藏</button>
+        </div>
+        <div class="layer">
+          <button id="modelSelect">◇　模型</button
+          ><button id="lockModel">锁定</button
+          ><button id="hideModel" title="只影响编辑画布">隐藏</button>
+        </div>
+        <h3>识别图 <small id="cardState"></small></h3>
+        <img
+          id="target"
+          alt="预览与裁剪识别图"
+          title="点击编辑识别区域"
+          tabindex="0"
+          hidden
+        />
+        <p id="features"></p>
+        <button id="createCard" class="primaryLite">＋ 创建识别图</button>
+        <div class="pair">
+          <button id="imgPick">快速上传</button
+          ><button id="cardLibrary">从库选择</button>
+        </div>
+        <input
+          id="imgFile"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          hidden
+        />
+        <input
+          id="sourceFile"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          hidden
+        />
+        <input
+          id="cameraFile"
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+        />
+        <h3>模型素材</h3>
+        <p id="mesh"></p>
+        <button id="glbPick" class="primaryLite">＋ 导入 GLB / HTML</button>
+        <input
+          id="glbFile"
+          type="file"
+          accept=".glb,.html,.htm"
+          multiple
+          hidden
+        />
+        <button id="modelLibrary">从素材库选择</button>
+        <button id="htmlInteract" hidden>体验课件交互</button>
+        <p>拖入文件或粘贴截图。批量上传存入素材库，单个文件用于当前作品。</p>
+        <h3>版本记录</h3>
+        <div id="history"></div>
+      </aside>
+      <article>
+        <div class="resizer" data-side="left"></div>
+        <div class="resizer" data-side="right"></div>
+        <div id="viewport">
+          <div id="empty"></div>
+          <nav>
+            <button data-view="0,0" class="selected">正视</button
+            ><button data-view="0,1.54">俯视</button
+            ><button data-view="1.57,0">侧视</button
+            ><button data-view=".58,.45">斜视</button
+            ><select id="moreViews" aria-label="更多视角">
+              <option value="">更多</option>
+              <option value="3.14159,0">背面</option>
+              <option value="-1.57,0">左侧</option>
+              <option value="0,-1.54">底部</option>
+            </select>
+          </nav>
+          <div class="scale">
+            <button id="minus">−</button
+            ><button id="reset" title="重置视角">100%</button
+            ><button id="plus">＋</button>
+          </div>
+          <div id="phoneFrame" hidden></div>
+          <span id="viewLabel">正视 · 正交</span>
+        </div>
+        <footer>
+          <button id="nextAsset" class="accent" hidden></button>
+          <button id="toggleCard" title="仅在编辑画布切换识别图">
+            隐藏识别图
+          </button>
+          <button id="toggleModel" title="仅在编辑画布切换模型">
+            隐藏模型
+          </button>
+          <button id="exitLesson" class="accent" hidden>返回模型编辑</button>
+          <span id="lessonHint" hidden>交互中 · 可直接操作课件</span>
+          <button id="animate">▷　试播动画</button
+          ><button id="stopAll">停止动画</button
+          ><small id="gestureHint">点击选中 · W 移动 · 滚轮缩放</small>
+        </footer>
+      </article>
+      <aside>
+        <div class="panelTabs">
+          <button id="sceneTab" aria-pressed="true">场景设置</button
+          ><button id="motionTab" aria-pressed="false">
+            动画 <span id="totalFx"></span>
+          </button>
+        </div>
+        <div id="scenePanel">
+          <label>作品名称<input id="title" maxlength="48" /></label>
+          <div id="liveStatus"></div>
+          <div id="workActions">
+            <button id="duplicate">另存为副本</button>
+            <button id="trash">回收站</button
+            ><button id="deleteScene">删除作品</button>
+          </div>
+          <label
+            >锚定方式<select id="policy">
+              <option value="paper">跟随纸张</option>
+              <option value="optional">双模式 · 固定原位 / 体感环视</option>
+              <option value="required">必须固定到桌面</option>
+            </select></label
+          >
+          <p id="fallback"></p>
+          <h3>印刷校准 <small>mm</small></h3>
+          <label
+            >识别图实宽<input id="paperWidth" type="number" min="10" max="3000"
+          /></label>
+          <label class="inline"
+            ><input id="keepScale" type="checkbox" checked />
+            改实宽时等比调整模型与偏移</label
+          >
+          <details>
+            <summary>整页留白边界</summary>
+            <div class="pair" id="margins"></div>
+          </details>
+          <h3>模型变换 <small>mm / °</small></h3>
+          <div class="quick">
+            <button id="center">居中</button
+            ><button id="ground">贴合纸面</button
+            ><button id="fitModel">适应图卡</button
+            ><button id="resetModel">重置姿态</button>
+          </div>
+          <div id="size"></div>
+          <input
+            type="range"
+            id="sizeSlider"
+            min="1"
+            max="500"
+            aria-label="调整模型宽度"
+          />
+          <div id="coords" class="triple"></div>
+          <div id="angles" class="triple"></div>
+          <button id="openMotion">设置动画　→</button>
+        </div>
+        <div id="motionPanel" hidden>
+          <h3>内置动效 <small>静态模型也可用</small></h3>
+          <div id="presets"></div>
+          <p id="presetTip"></p>
+          <div class="row">
+            <select id="part" aria-label="动效对象"></select
+            ><button id="pick">点选部件</button>
+          </div>
+          <button id="addFx" class="accent">＋ 添加动效</button>
+          <p id="fxHint"></p>
+          <div id="effects"></div>
+          <h3>模型自带动画 <small id="trackCount"></small></h3>
+          <div class="row">
+            <select id="clip" aria-label="选择动画"></select
+            ><button id="add">添加</button>
+          </div>
+          <p id="clipTip"></p>
+          <div id="tracks"></div>
+        </div>
+      </aside>
+    </main>
+    <div id="statusbar">
+      <small id="status" role="status"></small
+      ><button id="rescue" hidden>另存为副本</button><span id="jobStatus"></span
+      ><span class="grow"></span><small id="selection"></small
+      ><button id="keys">快捷键</button><small class="version">P11.9</small>
+    </div>
+  </div>
+  <section id="jobPanel" hidden>
+    <div class="row">
+      <b>素材任务</b><button id="clearJobs">清除已完成</button
+      ><button id="jobsClose">收起</button>
+    </div>
+    <div id="jobList"></div>
+  </section>
+  <div id="context" hidden>
+    <button data-do="focusModel">聚焦</button
+    ><button data-do="center">居中</button
+    ><button data-do="ground">贴合纸面</button
+    ><button data-do="fitModel">适应图卡</button
+    ><button data-do="resetModel">重置姿态</button
+    ><button data-do="openMotion">设置动画</button
+    ><button data-do="glbPick">替换模型</button>
+  </div>
+  <dialog id="workPanel" aria-labelledby="worksHeading">
+    <div class="workHeading">
+      <h2 id="worksHeading">作品库</h2>
+      <small id="workTotal"></small>
+      <span class="grow"></span>
+      <button id="worksTrash">回收站</button>
+      <button class="accent" id="worksNew">＋ 新建作品</button>
+      <button id="worksClose" aria-label="关闭作品库">×</button>
+    </div>
+    <div class="workFilters">
+      <input
+        type="search"
+        id="workQuery"
+        placeholder="搜索作品名称或分组"
+        aria-label="搜索作品名称或分组"
+        autofocus
+      />
+      <select id="workGroup" aria-label="按分组筛选"></select>
+      <div id="workStates" role="group" aria-label="按发布状态筛选">
+        <button data-state="all" aria-pressed="true">全部</button>
+        <button data-state="draft">未发布</button>
+        <button data-state="changed">待更新</button>
+        <button data-state="live">已同步</button>
+      </div>
+    </div>
+    <div id="workGrid"></div>
+    <div id="workNone" hidden>
+      <b>没有符合条件的作品</b>
+      <button id="clearFilters">清除筛选</button>
+    </div>
+    <div id="workMessage" role="status"></div>
+  </dialog>
+  <dialog id="builder"></dialog>
+  <dialog id="groupPanel" aria-labelledby="groupHeading">
+    <div class="row">
+      <h2 id="groupHeading">作品分组</h2>
+      <button id="groupClose" aria-label="关闭分组">×</button>
+    </div>
+    <div class="groupLayout">
+      <section>
+        <button id="groupNew">＋ 新建分组</button>
+        <div id="groupList"></div>
+      </section>
+      <section>
+        <label
+          >分组名称<input
+            maxlength="40"
+            id="groupName"
+            placeholder="例如　七年级地理"
+        /></label>
+        <div class="row"><b>选择作品</b><small id="groupCount"></small></div>
+        <input
+          type="search"
+          id="groupSearch"
+          aria-label="搜索作品"
+          placeholder="搜索作品名称"
+        />
+        <div id="groupWorks"></div>
+        <p>同一作品可加入多个分组。未发布的作品会在发布后自动加入识别范围。</p>
+      </section>
+      <section id="groupCode">
+        <b>分组永久二维码</b>
+        <p id="groupEmpty">创建后生成二维码，可提前印刷。</p>
+        <div id="groupLinks" hidden>
+          <img id="groupImage" alt="分组二维码" />
+          <a id="groupDownload">下载二维码</a>
+          <a id="groupOpen" target="_blank" rel="noopener">打开扫描页 ↗</a>
+          <p>
+            改名或调整作品后，二维码保持不变。重新打开扫码页即可查看最新内容。
+          </p>
+        </div>
+      </section>
+    </div>
+    <div class="row">
+      <span id="groupMsg" role="status"></span
+      ><button id="groupDiscard" hidden>放弃修改</button
+      ><button class="accent" id="groupSave">保存分组</button>
+    </div>
+  </dialog>
+  <dialog id="modal">
+    <button id="close">×</button>
+    <h2 id="heading"></h2>
+    <div id="body"></div>
+  </dialog>
+  <output hidden></output>
+  <script type="module" src="./editor.js"></script>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<base href="/" />
+<link rel="modulepreload" href="./lib/three.js"><link rel="modulepreload" href="./view.js"><link rel="modulepreload" href="./lib/GLTFLoader.js">
+<link rel="modulepreload" href="./placement.js"><link rel="modulepreload" href="./batch.js"><link rel="modulepreload" href="./lib/BufferGeometryUtils.js">
+<link rel="modulepreload" href="./motion.js"><link rel="modulepreload" href="./vio-client.js"><link rel="modulepreload" href="./gestures.js">
+<script>if(!document.documentElement.hasAttribute("data-export")&&/\/(p|v)\/[^/]+$/.test(location.pathname))window.initialManifest=fetch(location.pathname+"/manifest").catch(()=>null)</script><title>纸境 AR · 扫描</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:#edf3ed;color:#112e29;font:15px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;--accent:#006b56;--muted:#536e67}
+main{margin:auto;max-width:510px;min-height:100vh;min-height:100dvh;padding:calc(15px + env(safe-area-inset-top)) 21px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;background:radial-gradient(ellipse 80% 39% at 72% 20%,#d2f3e5,transparent),#fafbf7}
+header,header b,.row,nav,button,footer,.brand{display:flex;align-items:center}
+header,.row{justify-content:space-between}header{height:40px}
+header b{font-size:19px;gap:9px;letter-spacing:-.5px}header b span{font-weight:600;letter-spacing:1px;font-size:14px;color:var(--accent)}
+svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+button{font:inherit;font-weight:600;border:none;background:transparent;cursor:pointer;color:inherit;justify-content:center;gap:8px;padding:0;touch-action:manipulation}
+button:disabled{opacity:.45}button:active{transform:scale(.98)}button:focus-visible{outline:3px solid #d89830}
+#help,#back{font-size:13px;border:1px solid #bed6ce;border-radius:50px;padding:7px 13px;background:#ffffff80}
+#home{display:flex;flex-direction:column;flex:1;justify-content:space-evenly;gap:15px}
+.hero{text-align:center;padding:0 0 4px}.hero>svg{height:clamp(120px,25vh,246px);max-width:100%;margin:auto}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,7.2vw,34px);letter-spacing:-.8px;line-height:1.3}p{color:var(--muted);font-size:14px;margin-top:7px}
+h2{font-size:15px}.row small{font-size:12px;color:var(--muted)}
+.option{border:1px solid #d9e3da;border-radius:19px;width:100%;background:#fff;padding:15px 13px;margin-top:10px;text-align:left;gap:12px;justify-content:flex-start;font-size:16px}
+.option span{flex:1}.option small{font-size:12px;font-weight:400;display:block;color:var(--muted);margin-top:3px}
+.option svg{width:44px;height:44px;padding:10px;border-radius:14px;color:#506963;background:#f2f5f1}
+.option:after{content:"";width:16px;height:16px;border:1.5px solid #acbdb6;border-radius:20px}
+.option[aria-pressed=true]{background:#e9f8ef;border-color:#178469;box-shadow:inset 0 0 0 .5px #178469}
+.option[aria-pressed=true] svg{background:#c9efde;color:var(--accent)}
+.option[aria-pressed=true]:after{background:white;border:6px solid #05755b;width:8px;height:8px}
+#go,dialog button{background:#075f4e;height:56px;color:white;border-radius:17px;width:100%;font-size:17px;box-shadow:0 6px 15px #075f4e18}
+.actions{text-align:center}.actions p{font-size:12px;margin-top:11px}.extras{justify-content:center;font-size:13px;color:#375a52;gap:24px;margin-top:10px}
+.extras button{padding:7px 4px;font-weight:500;text-decoration:underline;text-underline-offset:4px}
+dialog{border:0;padding:24px;border-radius:24px;width:min(88%,390px);color:inherit}dialog::backdrop{background:#071e1999}dialog h2{font-size:21px}dialog p{margin:15px 0}dialog button{height:45px;font-size:15px}
+body.active{background:#0b201b}.active main{background:#0b201b;color:#f7faf5;padding:10px 14px max(10px,env(safe-area-inset-bottom));max-width:min(540px,max(300px,calc(75dvh - 180px)));gap:10px}
+.active header b span{color:#98efc8}.active header{height:34px}.active #back{background:#19372f;border-color:#32534a}
+#stage{position:relative;aspect-ratio:3/4;overflow:hidden;border-radius:21px;background:#122c25}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#frame{pointer-events:none}#sizeReset{position:absolute;bottom:12px;right:12px;background:#08261edf;color:#aff7cf;border-radius:20px;font-size:13px;padding:10px 14px}#state{pointer-events:none;position:absolute;left:12px;top:12px;padding:7px 12px;background:#08261edf;color:#aff7cf;border-radius:30px;font-size:12px}
+footer{gap:12px;min-height:48px;font-size:13px;color:#e1efe7}footer img{width:34px;display:block;border-radius:5px}
+#modes{background:#183b31;padding:4px;border-radius:15px}#modes button,#tools button{flex:1;height:39px;border-radius:12px;font-size:14px}
+#modes button[aria-pressed=true]{background:#acf3ce;color:#10332a}#tools{gap:7px}#tools button{background:#1e3e35;font-size:13px}
+#tools #reset{flex:1.3;color:#ffe2bc}#stats{text-align:center;color:#a5c5b8;font:12px/1.4 monospace}
+@media(max-height:730px){#home{gap:10px}.hero>svg{height:142px}.option{padding:10px}.actions p{margin-top:7px}#go{height:49px}.extras{margin-top:3px}}
+</style><link rel="stylesheet" href="player.css">
+<span id="sync" hidden></span><main>
+<header><b><svg width="30" height="30" viewBox="0 0 30 30"><path d="M2 9V3h6m14 0h6v6M2 21v6h6m14 0h6v-6"/><path fill="#5ce1ad" d="M5 12l10-6 10 6-10 6z"/><path d="m5 18 10 6 10-6"/></svg>纸境 <span>AR</span><small style="font:11px monospace;opacity:.65">P7</small></b><button id="help">使用帮助</button><button hidden id="back">返回首页</button></header>
+<section id="home">
+<div class="hero">
+<svg viewBox="0 0 340 220" aria-hidden="true" stroke-width="1.4">
+<defs>
+<pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#91b4a7" stroke="none"/></pattern>
+<linearGradient id="glass" x1="0" x2="1" y2=".7"><stop stop-color="#f8ffec"/><stop offset="1" stop-color="#7de5be"/></linearGradient>
+<linearGradient id="sea" x2="1" y2="1"><stop stop-color="#36bd94"/><stop offset="1" stop-color="#075844"/></linearGradient>
+</defs>
+<rect x="10" y="18" width="320" height="187" fill="url(#grid)" opacity=".44" stroke="none"/>
+<g stroke="#388a73" stroke-width="2.5"><path d="M60 72V50q0-8 8-8h22m160 0h22q8 0 8 8v22M60 148v22q0 8 8 8h22m160 0h22q8 0 8-8v-22"/></g>
+<g stroke="#15644e"><path d="M81 144l89-48 89 48-89 48z" fill="url(#sea)"/>
+<path d="M81 144v-34m178 34v-34m-89 82v-35" stroke-dasharray="3 5"/>
+<path d="M81 110l89-48 89 48-89 48z" fill="url(#glass)" fill-opacity=".9"/>
+<path d="M81 78l89-48 89 48-89 48z" fill="url(#glass)" fill-opacity=".76"/>
+<ellipse cx="170" cy="78" rx="42" ry="23" stroke-dasharray="3 4"/>
+<ellipse cx="170" cy="78" rx="23" ry="12" fill="#fff"/><ellipse cx="170" cy="78" rx="10" ry="5" fill="#09765b"/>
+<path d="M109 110h122" stroke="#f9fff1" stroke-width="3"/>
+</g></svg>
+<h1>扫描，开启 AR 体验</h1><p>将手机对准识别图，查看立体内容。</p></div>
+<div id="options"><div class="row"><h2>选择观察方式</h2><small>体验中可切换</small></div>
+<button class="option" id="homeFixed" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M19 9c0 5-7 11-7 11S5 14 5 9a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9" r="2.5"/><path d="M5 21h14"/></svg><span>固定原位<small>自动锁定环境，绕着模型观察</small></span></button>
+<button class="option" id="homeOrbit" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2" transform="rotate(18 12 12)"/><path d="M4 9C-3 15 7 18 19 14l-3-1m3 1-2 3M20 8q3 1 2 4"/></svg><span>体感环视<small>保持相对距离，转动手机看顶部和侧面</small></span></button></div>
+<div class="actions"><button disabled id="go"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M2 12h20"/></svg>开始扫描</button>
+<p id="privacy">相机画面与运动数据仅在本机处理</p>
+<nav class="extras"><button disabled id="demo">模拟扫描</button><button id="manual" disabled>手动 3D 查看</button></nav></div>
+</section>
+<section id="stage" hidden><canvas id="frame" width="480" height="640"></canvas><span id="state">加载中</span><button hidden id="sizeReset" aria-label="恢复原始大小">100%</button></section>
+<footer hidden><a href="data:," target="_blank"><img alt="识别图"></a><div id="hint"></div></footer>
+<nav hidden id="modes"><button id="fixed" aria-pressed="true">固定原位</button><button id="screen" aria-pressed="false">体感环视</button></nav>
+<nav hidden id="tools"><button id="zero" hidden>归零</button><button id="play">重播</button><button id="reset" data-label="取消">取消放置</button><button id="manualAR">帮助</button></nav>
+
+</main>
+<dialog id="instructions"><h2>如何使用纸境 AR</h2><p>1　选择观察方式，点击开始扫描。请允许使用后置相机和运动传感器。</p><p>2　固定原位会自动锁定。拍全图卡并保留桌角等背景，缓慢横移手机约 5–10 厘米。显示「三维定位」后可移走图卡。若找不到位置，请转回原来的背景。要换位置，请取消后重新扫描。</p><p>3　体感环视时向上仰手机看顶部，左右转动看侧面。单指拖动旋转，双指同向拖动平移，点归零恢复正面并居中。</p><p>4　双指开合缩放模型，点击画面上的倍率恢复原始大小。</p><span hidden id="stats"></span><button id="done">知道了</button></dialog>
+<video hidden muted autoplay playsinline webkit-playsinline x5-playsinline></video>
+<script type="module" src="app.js"></script></html>
+
+
